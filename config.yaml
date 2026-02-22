@@ -1,0 +1,21 @@
+# config.yaml — Rube Goldberg Automator settings
+# Edit this file to control deployment targets and the Vault location.
+
+automator:
+  # Allowed deployment targets shown in the dashboard dropdown.
+  allowed_targets:
+    - GCP
+    - Vercel
+    - Firebase
+
+  # Path to the "Dark Room" Vault directory that holds proprietary logic.
+  vault_path: "./_private_logic"
+
+  # Lemon Squeezy webhook endpoint path (relative to the Reflex backend).
+  lemon_squeezy_webhook_path: "/api/lemon_webhook"
+
+  # Cloud Run service name used by the GCP deploy command.
+  gcp_service_name: "automator-dashboard"
+
+  # GCP region for Cloud Run deployment.
+  gcp_region: "us-central1"
