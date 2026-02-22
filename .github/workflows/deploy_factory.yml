@@ -1,0 +1,71 @@
+name: Deploy Factory
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  security-audit:
+    name: Security Audit (bandit)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12.x"
+
+      - name: Install bandit
+        run: pip install bandit
+
+      - name: Run bandit — fail on HIGH severity issues
+        # -lll  = report only HIGH severity findings
+        # -iii  = report only HIGH confidence findings
+        # Exit code 1 when issues are found → build fails.
+        run: bandit -r ./_private_logic -lll -iii
+
+  deploy:
+    name: Deploy to Google Cloud Run
+    runs-on: ubuntu-latest
+    needs: security-audit          # Only runs if audit passes
+    permissions:
+      contents: read
+      id-token: write              # Required for Workload Identity Federation
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12.x"
+
+      - name: Install Python dependencies
+        run: |
+          pip install --upgrade pip
+          pip install reflex pydantic python-dotenv requests supabase-py bandit PyYAML
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Configure Docker for Artifact Registry
+        run: gcloud auth configure-docker
+
+      - name: Deploy to Cloud Run
+        run: |
+          gcloud run deploy automator-dashboard \
+            --source=. \
+            --region=us-central1 \
+            --allow-unauthenticated \
+            --project=${{ secrets.GCP_PROJECT_ID }}
